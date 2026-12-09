@@ -1961,14 +1961,5 @@
   "RPT_IN_TIME_2": "In (2nd shift)",
   "RPT_OUT_TIME_2": "Out (2nd shift)",
   "RPT_ALL_PUNCHES": "All punches",
-  "RPT_PUNCH_NOT_COUNTED": " (not approved, not counted)",
-  "WORKDAYS_BTN": "Fixed workdays",
-  "WORKDAYS_TITLE": "Fixed workdays for {name}",
-  "WORKDAYS_DESC": "Tick the days this employee always works. On a ticked day (except national holidays) with no punch at all, it counts as a missing clock-in. Unticked days are not checked. If the employee has shifts scheduled that month, the schedule is used instead.",
-  "WORKDAYS_PRESET_WEEKDAYS": "Mon–Fri",
-  "WORKDAYS_CLEAR": "Clear all",
-  "WORKDAYS_LABEL": "Fixed workdays: {days}",
-  "WORKDAYS_SAVED": "Saved fixed workdays for {name}",
-  "WORKDAYS_NONE": "Not set",
-  "AUDIT_ACTION_SET_FIXED_WORKDAYS": "Set fixed workdays"
+  "RPT_PUNCH_NOT_COUNTED": " (not approved, not counted)"
 }

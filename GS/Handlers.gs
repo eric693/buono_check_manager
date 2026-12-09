@@ -450,7 +450,7 @@ function handleGetAbnormalRecords(params) {
   const { month, userId } = params;
   if (!month) return { ok: false, code: "ERR_MISSING_MONTH" };
   const records = getAttendanceRecords(month, userId);
-  const abnormalResults = checkAttendanceAbnormal(records, userId, month);
+  const abnormalResults = checkAttendanceAbnormal(records);
   return { ok: true, records: abnormalResults };
 }
 
@@ -1810,7 +1810,7 @@ function handleInitApp(params) {
     const userId = session.user.userId;
     
     const records = getAttendanceRecords(month, userId);
-    const abnormalResults = checkAttendanceAbnormal(records, userId, month);
+    const abnormalResults = checkAttendanceAbnormal(records);
     
     //  3. 取得加班記錄（新增）
     const overtimeRecords = getApprovedOvertimeRecords(userId, month);

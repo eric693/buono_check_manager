@@ -24,12 +24,7 @@ async function loadAllUsers() {
             generalButtonState(refreshBtn, 'processing', t('LOADING'));
         }
         
-        // 固定上班日只有管理員讀得到；排班人員拿到失敗就不顯示那一行
-        const [res, workdaysRes] = await Promise.all([
-            callApifetch('getAllUsers'),
-            callApifetch('getFixedWorkdays').catch(() => null)
-        ]);
-        fixedWorkdaysMap = workdaysRes && workdaysRes.ok ? (workdaysRes.workdays || {}) : null;
+        const res = await callApifetch('getAllUsers');
         
         if (loadingEl) loadingEl.style.display = 'none';
         
@@ -95,16 +90,6 @@ function renderUsersList(users) {
                     ${escapeHtml(user.dept ? roleLabel(user.dept) : t('USERS_NO_DEPT'))} ${user.rate ? `| ${escapeHtml(user.rate)}` : ''}
                 </p>
                 
-                ${fixedWorkdaysMap ? `
-                    <div class="flex flex-wrap items-center gap-2 mb-2">
-                        <span class="text-xs text-gray-600 dark:text-gray-400">${escapeHtml(t('WORKDAYS_LABEL', { days: workdaysText(fixedWorkdaysMap[user.userId]) }))}</span>
-                        <button onclick="openWorkdaysDialog('${escapeJsAttr(user.userId)}', '${escapeJsAttr(user.name)}')"
-                                class="px-2 py-1 bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold rounded-md transition-colors">
-                            ${escapeHtml(t('WORKDAYS_BTN'))}
-                        </button>
-                    </div>
-                ` : ''}
-                
                 ${!isCurrentUser ? `
                     <div class="flex flex-wrap gap-2">
                         <button onclick="openEditNameDialog('${escapeJsAttr(user.userId)}', '${escapeJsAttr(user.name)}')"
@@ -164,75 +149,6 @@ function renderUsersList(users) {
         `;
         
         listEl.appendChild(div);
-    });
-}
-
-// ==================== 固定上班日 ====================
-// 勾了的星期幾整天沒打卡，會算「上班未打卡」異常（後端 getExpectedWorkdays_）。
-
-let fixedWorkdaysMap = null;   // { userId: [0..6] }；null = 沒有權限讀，不顯示
-const WORKDAY_KEYS = ['WEEK_SUNDAY', 'WEEK_MONDAY', 'WEEK_TUESDAY', 'WEEK_WEDNESDAY', 'WEEK_THURSDAY', 'WEEK_FRIDAY', 'WEEK_SATURDAY'];
-const WORKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];   // 畫面從週一排到週日
-
-function workdaysText(days) {
-    if (!days || !days.length) return t('WORKDAYS_NONE');
-    return WORKDAY_ORDER.filter(d => days.includes(d)).map(d => t(WORKDAY_KEYS[d])).join('、');
-}
-
-function openWorkdaysDialog(userId, userName) {
-    const current = (fixedWorkdaysMap && fixedWorkdaysMap[userId]) || [];
-    const boxes = WORKDAY_ORDER.map(d => `
-        <label class="flex flex-col items-center gap-1 p-2 border border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer select-none">
-            <span class="text-sm font-semibold text-gray-800 dark:text-white">${escapeHtml(t(WORKDAY_KEYS[d]))}</span>
-            <input type="checkbox" class="workday-box w-4 h-4" value="${d}" ${current.includes(d) ? 'checked' : ''}>
-        </label>`).join('');
-
-    const dialog = openUsersDialog('workdays-dialog', `
-        <h3 class="text-xl font-bold text-gray-800 dark:text-white mb-2">${escapeHtml(t('WORKDAYS_TITLE', { name: userName }))}</h3>
-        <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">${escapeHtml(t('WORKDAYS_DESC'))}</p>
-        <div class="grid grid-cols-7 gap-1 mb-3">${boxes}</div>
-        <div class="flex gap-2 mb-5">
-            <button type="button" id="workdays-preset" class="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 dark:bg-gray-600 dark:text-white text-xs font-semibold rounded-md">${escapeHtml(t('WORKDAYS_PRESET_WEEKDAYS'))}</button>
-            <button type="button" id="workdays-clear" class="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 dark:bg-gray-600 dark:text-white text-xs font-semibold rounded-md">${escapeHtml(t('WORKDAYS_CLEAR'))}</button>
-        </div>
-        <div class="flex space-x-3">
-            <button type="button" id="workdays-cancel" class="flex-1 px-4 py-2 bg-gray-300 hover:bg-gray-400 text-gray-700 rounded-lg font-semibold transition-colors">${escapeHtml(t('BTN_CANCEL'))}</button>
-            <button type="button" id="workdays-save" class="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold transition-colors">${escapeHtml(t('RECORDS_SAVE'))}</button>
-        </div>
-    `);
-
-    const boxEls = () => Array.from(dialog.querySelectorAll('.workday-box'));
-    dialog.querySelector('#workdays-preset').addEventListener('click', () => {
-        boxEls().forEach(b => { b.checked = ['1', '2', '3', '4', '5'].includes(b.value); });
-    });
-    dialog.querySelector('#workdays-clear').addEventListener('click', () => {
-        boxEls().forEach(b => { b.checked = false; });
-    });
-    dialog.querySelector('#workdays-cancel').addEventListener('click', () => closeUsersDialog('workdays-dialog'));
-
-    const saveBtn = dialog.querySelector('#workdays-save');
-    saveBtn.addEventListener('click', async () => {
-        const days = boxEls().filter(b => b.checked).map(b => Number(b.value)).sort((a, b) => a - b);
-        saveBtn.disabled = true;
-        try {
-            const res = await callApifetch(`setFixedWorkdays&employeeId=${encodeURIComponent(userId)}&days=${days.join(',')}`);
-            if (res && res.ok) {
-                if (fixedWorkdaysMap) {
-                    if (days.length) fixedWorkdaysMap[userId] = days;
-                    else delete fixedWorkdaysMap[userId];
-                }
-                closeUsersDialog('workdays-dialog');
-                showNotification(t('WORKDAYS_SAVED', { name: userName }), 'success');
-                if (allUsersCache) filterUsersList(document.getElementById('search-users-input')?.value || '');
-            } else {
-                showNotification((res && res.msg) || t('NOTIF_SAVE_FAILED'), 'error');
-                saveBtn.disabled = false;
-            }
-        } catch (error) {
-            console.error('儲存固定上班日失敗:', error);
-            showNotification(t('NOTIF_SAVE_FAILED'), 'error');
-            saveBtn.disabled = false;
-        }
     });
 }
 

@@ -163,81 +163,12 @@ function invalidateSheetCache_(sheetName) {
 }
 
 /**
- * 這位員工這個月「應該要上班」的日子（只算今天以前，今天還沒結束不算）。
- *
- * 整天都沒打卡（上班卡也忘了打）的日子要算異常，但不是每天都要上班：
- * - 這個月有排班的員工：有排班的那幾天才算
- * - 沒有排班、但管理員設了「固定上班日」的員工：那幾個星期幾，扣掉國定假日
- * - 兩者都沒有：不檢查（回傳空陣列）。餐廳排休不固定，不能一律當週一到週五
- * - 到職日（沒填就用加入系統的時間）以前的日子不算；停用、離職的員工不算
- *
- * @param {string} userId
- * @param {string} yearMonth yyyy-MM
- * @return {string[]} yyyy-MM-dd 陣列
- */
-function getExpectedWorkdays_(userId, yearMonth) {
-  const uid = String(userId || '').trim();
-  const match = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || ''));
-  if (!uid || !match) return [];
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-
-  // 員工名單：A userId、E 建立時間、G 到職日期、H 狀態
-  let startDate = '';
-  try {
-    const employees = getSheetValues_(SHEET_EMPLOYEES);
-    for (let i = 1; i < employees.length; i++) {
-      if (String(employees[i][0]).trim() !== uid) continue;
-      const status = String(employees[i][7] || '').trim();
-      if (status === '停用' || status === '離職') return [];
-      startDate = formatDate(employees[i][6]) || formatDate(employees[i][4]) || '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) startDate = '';
-      break;
-    }
-  } catch (error) {
-    Logger.log(' getExpectedWorkdays_ 讀員工名單失敗: ' + error.message);
-  }
-
-  let shiftMap = {};
-  try {
-    if (typeof getEmployeeShiftMapForMonth === 'function') {
-      shiftMap = getEmployeeShiftMapForMonth(uid, yearMonth) || {};
-    }
-  } catch (error) {
-    shiftMap = {};
-  }
-  const hasShifts = Object.keys(shiftMap).length > 0;
-  const fixedDays = hasShifts || typeof readFixedWorkdays_ !== 'function' ? [] : (readFixedWorkdays_()[uid] || []);
-  if (!hasShifts && !fixedDays.length) return [];
-
-  const days = [];
-  const daysInMonth = new Date(year, month, 0).getDate();
-  for (let day = 1; day <= daysInMonth; day++) {
-    const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    if (dateStr >= today) break;
-    if (startDate && dateStr < startDate) continue;
-
-    if (hasShifts) {
-      if (shiftMap[dateStr]) days.push(dateStr);
-      continue;
-    }
-    const dayOfWeek = new Date(year, month - 1, day).getDay();
-    if (fixedDays.indexOf(dayOfWeek) === -1) continue;
-    if (typeof isNationalHoliday === 'function' && isNationalHoliday(dateStr)) continue;
-    days.push(dateStr);
-  }
-  return days;
-}
-
-/**
  * 檢查員工每天的打卡異常狀態，並回傳格式化的異常列表
  * @param {Array} attendanceRows 打卡紀錄，每筆包含：
  * [打卡時間, 員工ID, 薪資, 員工姓名, 上下班, GPS位置, 地點, 備註, 使用裝置詳細訊息]
  * @returns {Array} 每天每位員工的異常結果，格式為 { date: string, reason: string, id: string } 的陣列
  */
-function checkAttendanceAbnormal(attendanceRows, userIdParam, monthParam) {
+function checkAttendanceAbnormal(attendanceRows) {
   const dailyRecords = {};
   const abnormalRecords = [];
   let abnormalIdCounter = 0;
@@ -249,11 +180,9 @@ function checkAttendanceAbnormal(attendanceRows, userIdParam, monthParam) {
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
   
   // ===== 步驟 1：按使用者和日期分組 =====
-  // 有傳員工和月份就用傳進來的：整個月一張卡都沒打時，attendanceRows 是空的，
-  // 以前從資料推不出員工和月份，就什麼異常都不報
-  let targetUserId = userIdParam ? String(userIdParam).trim() : null;
-  let targetMonth = /^\d{4}-\d{2}$/.test(String(monthParam || '')) ? String(monthParam) : null;
-
+  let targetUserId = null;
+  let targetMonth = null;
+  
   attendanceRows.forEach(row => {
     try {
       const date = getYmdFromRow(row);
@@ -277,24 +206,20 @@ function checkAttendanceAbnormal(attendanceRows, userIdParam, monthParam) {
   });
   
   // ===== 步驟 2：生成整個月份的日期列表 =====
-  // 應上班的日子（排班或固定上班日、扣國定假日和到職前），加上有打卡的日子
-  // （假日來加班卻只打一張卡，一樣要報）
   const allDatesInMonth = [];
-  if (targetUserId && targetMonth) {
-    // 請了假（已核准）又整天沒打卡的日子不算異常
-    let leaveDates = new Set();
-    try {
-      if (typeof getApprovedLeaveRecords === 'function') {
-        leaveDates = new Set(getApprovedLeaveRecords(targetMonth, targetUserId).map(r => r.date));
+  if (targetMonth) {
+    const [year, month] = targetMonth.split('-').map(Number);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dayOfWeek = new Date(year, month - 1, day).getDay();
+      const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+      
+      if (dateStr < today && !isWeekend) {
+        allDatesInMonth.push(dateStr);
       }
-    } catch (error) {
-      Logger.log(' 讀請假紀錄失敗: ' + error.message);
     }
-    const dateSet = new Set(getExpectedWorkdays_(targetUserId, targetMonth).filter(d => !leaveDates.has(d)));
-    Object.keys(dailyRecords[targetUserId] || {}).forEach(date => {
-      if (date && date.substring(0, 7) === targetMonth && date < today) dateSet.add(date);
-    });
-    allDatesInMonth.push(...Array.from(dateSet).sort());
     Logger.log(` 本月應檢查的日期數: ${allDatesInMonth.length}`);
   }
   

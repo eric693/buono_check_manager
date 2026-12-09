@@ -1992,14 +1992,5 @@
   "RPT_IN_TIME_2": "Vào ca (lần 2)",
   "RPT_OUT_TIME_2": "Ra ca (lần 2)",
   "RPT_ALL_PUNCHES": "Tất cả lần chấm công",
-  "RPT_PUNCH_NOT_COUNTED": " (chưa duyệt, không tính)",
-  "WORKDAYS_BTN": "Ngày làm cố định",
-  "WORKDAYS_TITLE": "Ngày làm cố định của {name}",
-  "WORKDAYS_DESC": "Chọn các ngày nhân viên này luôn đi làm mỗi tuần. Vào ngày đã chọn (trừ ngày lễ) mà không có lần chấm công nào sẽ bị tính là bất thường \"thiếu chấm công vào\". Ngày không chọn sẽ không kiểm tra. Nếu tháng đó có lịch ca thì theo lịch ca.",
-  "WORKDAYS_PRESET_WEEKDAYS": "Thứ 2–Thứ 6",
-  "WORKDAYS_CLEAR": "Bỏ chọn tất cả",
-  "WORKDAYS_LABEL": "Ngày làm cố định: {days}",
-  "WORKDAYS_SAVED": "Đã lưu ngày làm cố định của {name}",
-  "WORKDAYS_NONE": "Chưa đặt",
-  "AUDIT_ACTION_SET_FIXED_WORKDAYS": "Đặt ngày làm cố định"
+  "RPT_PUNCH_NOT_COUNTED": " (chưa duyệt, không tính)"
 }
