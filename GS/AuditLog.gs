@@ -256,7 +256,8 @@ const ADMIN_AUDIT_ACTIONS = {
   adminCancelOvertime: '取消加班',
   adminAddSheetRow: '新增資料表資料',
   adminUpdateSheetRow: '修改資料表資料',
-  adminDeleteSheetRow: '刪除資料表資料'
+  adminDeleteSheetRow: '刪除資料表資料',
+  setFixedWorkdays: '設定固定上班日'
 };
 
 // 這些參數不寫進記錄：路由用的、登入憑證、個資

@@ -818,3 +818,100 @@ function handleSaveSalaryItems(params) {
     return { ok: false, msg: error.toString() };
   }
 }
+
+// ==================== 固定上班日（每位員工） ====================
+//
+// 整天沒打卡（連上班卡都忘了打）要不要算異常，得先知道那天該不該上班。
+// 餐廳大多數人排休不固定（週二公休、週末照上），不能一律當成週一到週五，
+// 所以由管理員在「員工管理」幫固定班的人勾上班日。存在「系統設定」的 fixedWorkdays：
+//   { "<userId>": [1, 2, 3, 4, 5] }   0 = 週日 … 6 = 週六
+// 沒設定的人不檢查整天沒打卡（當月有排班的人照排班檢查，見 getExpectedWorkdays_）。
+
+const SETTING_KEY_FIXED_WORKDAYS = 'fixedWorkdays';
+
+/**
+ * 讀取所有員工的固定上班日，格式不對的項目略過
+ * @return {Object<string, number[]>}
+ */
+function readFixedWorkdays_() {
+  const map = {};
+  try {
+    const stored = readSystemSetting_(SETTING_KEY_FIXED_WORKDAYS);
+    if (!stored || !stored.value) return map;
+    const parsed = JSON.parse(stored.value);
+    if (!parsed || typeof parsed !== 'object') return map;
+    Object.keys(parsed).forEach(uid => {
+      const days = normalizeWorkdayList_(parsed[uid]);
+      if (days && days.length) map[String(uid).trim()] = days;
+    });
+  } catch (error) {
+    Logger.log(' 讀取固定上班日失敗: ' + error.message);
+  }
+  return map;
+}
+
+/**
+ * 整理成排序過、不重複的 0～6 陣列；有不合法的值回傳 null
+ */
+function normalizeWorkdayList_(input) {
+  const list = Array.isArray(input)
+    ? input
+    : String(input === null || input === undefined ? '' : input).split(',').filter(s => s.trim() !== '');
+  const days = [];
+  for (const item of list) {
+    const n = Number(String(item).trim());
+    if (!Number.isInteger(n) || n < 0 || n > 6) return null;
+    if (days.indexOf(n) === -1) days.push(n);
+  }
+  return days.sort((a, b) => a - b);
+}
+
+/**
+ * API（管理員）：取得所有員工的固定上班日
+ */
+function handleGetFixedWorkdays(params) {
+  try {
+    const admin = requireRecordsAdmin_(params.token);
+    if (!admin.ok) return admin;
+    return { ok: true, workdays: readFixedWorkdays_() };
+  } catch (error) {
+    Logger.log(' handleGetFixedWorkdays 錯誤: ' + error.message);
+    return { ok: false, msg: error.toString() };
+  }
+}
+
+/**
+ * API（管理員）：設定一位員工的固定上班日
+ * 參數：employeeId、days（逗號分隔的 0～6，例如 1,2,3,4,5；空字串 = 取消設定）
+ */
+function handleSetFixedWorkdays(params) {
+  try {
+    const admin = requireRecordsAdmin_(params.token);
+    if (!admin.ok) return admin;
+
+    const emp = findEmployeeForRecords_(params.employeeId);
+    if (!emp) return { ok: false, code: 'RECORDS_NO_EMPLOYEE', msg: '找不到這位員工' };
+
+    const days = normalizeWorkdayList_(params.days);
+    if (!days) return { ok: false, code: 'INVALID_WORKDAYS', msg: '上班日格式不正確' };
+
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const map = readFixedWorkdays_();
+      const before = (map[emp.userId] || []).join(',');
+      if (days.length) map[emp.userId] = days;
+      else delete map[emp.userId];
+      writeSystemSetting_(SETTING_KEY_FIXED_WORKDAYS, JSON.stringify(map), admin.user.name || '');
+
+      params.employeeName = emp.name;
+      params.changes = `固定上班日 ${before || '未設定'} → ${days.join(',') || '未設定'}`;
+    } finally {
+      lock.releaseLock();
+    }
+    return { ok: true, employeeId: emp.userId, days: days };
+  } catch (error) {
+    Logger.log(' handleSetFixedWorkdays 錯誤: ' + error.message);
+    return { ok: false, msg: error.toString() };
+  }
+}

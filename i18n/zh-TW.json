@@ -1987,5 +1987,14 @@
   "RPT_IN_TIME_2": "上班時間（第二段）",
   "RPT_OUT_TIME_2": "下班時間（第二段）",
   "RPT_ALL_PUNCHES": "全部打卡",
-  "RPT_PUNCH_NOT_COUNTED": "（未核准，不計）"
+  "RPT_PUNCH_NOT_COUNTED": "（未核准，不計）",
+  "WORKDAYS_BTN": "固定上班日",
+  "WORKDAYS_TITLE": "{name} 的固定上班日",
+  "WORKDAYS_DESC": "勾選這位員工每週固定上班的日子。勾到的日子（國定假日除外）如果整天沒打卡，會算「上班未打卡」異常。不勾就不檢查。當月有排班的話，以排班為準。",
+  "WORKDAYS_PRESET_WEEKDAYS": "週一到週五",
+  "WORKDAYS_CLEAR": "全部取消",
+  "WORKDAYS_LABEL": "固定上班日：{days}",
+  "WORKDAYS_SAVED": "已儲存 {name} 的固定上班日",
+  "WORKDAYS_NONE": "未設定",
+  "AUDIT_ACTION_SET_FIXED_WORKDAYS": "設定固定上班日"
 }

@@ -634,6 +634,12 @@ function getAttendanceDetails(monthParam, userIdParam) {
       }
     });
     
+    // 查單一員工時，應上班卻整天沒打卡的日子也要列出來（算「上班未打卡」）。
+    // 以前只列有資料的日子，連上班卡都忘了打的那天在日曆上就是空白、也不算異常
+    const expectedWorkdays = userIdParam ? getExpectedWorkdays_(userIdParam, monthParam) : [];
+    expectedWorkdays.forEach(date => allDates.add(keyOf(date, userIdParam)));
+    const expectedWorkdaySet = new Set(expectedWorkdays);
+
     Logger.log(`   涉及日期總數: ${allDates.size} 天`);
     
     //  按日期建立資料結構
@@ -743,7 +749,8 @@ function getAttendanceDetails(monthParam, userIdParam) {
         } else if (hasPunchIn && hasPunchOut) {
           daily.reason = 'STATUS_PUNCH_NORMAL';
         } else if (!hasPunchIn && !hasPunchOut) {
-          daily.reason = 'STATUS_NO_RECORD';
+          // 應上班的日子一張卡都沒有：上班卡就沒打，算異常
+          daily.reason = expectedWorkdaySet.has(daily.date) ? 'STATUS_PUNCH_IN_MISSING' : 'STATUS_NO_RECORD';
         } else if (!hasPunchIn) {
           daily.reason = 'STATUS_PUNCH_IN_MISSING';
         } else if (!hasPunchOut) {

@@ -1936,5 +1936,14 @@
   "RPT_IN_TIME_2": "출근(2번째)",
   "RPT_OUT_TIME_2": "퇴근(2번째)",
   "RPT_ALL_PUNCHES": "전체 출퇴근 기록",
-  "RPT_PUNCH_NOT_COUNTED": "(미승인, 미반영)"
+  "RPT_PUNCH_NOT_COUNTED": "(미승인, 미반영)",
+  "WORKDAYS_BTN": "고정 근무일",
+  "WORKDAYS_TITLE": "{name}의 고정 근무일",
+  "WORKDAYS_DESC": "이 직원이 매주 고정으로 근무하는 요일을 선택하세요. 선택한 날(공휴일 제외)에 출퇴근 기록이 전혀 없으면 '출근 미기록' 이상으로 처리됩니다. 선택하지 않은 날은 확인하지 않습니다. 해당 월에 근무표가 있으면 근무표를 따릅니다.",
+  "WORKDAYS_PRESET_WEEKDAYS": "월~금",
+  "WORKDAYS_CLEAR": "모두 해제",
+  "WORKDAYS_LABEL": "고정 근무일: {days}",
+  "WORKDAYS_SAVED": "{name}의 고정 근무일을 저장했습니다",
+  "WORKDAYS_NONE": "미설정",
+  "AUDIT_ACTION_SET_FIXED_WORKDAYS": "고정 근무일 설정"
 }

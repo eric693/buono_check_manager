@@ -16,7 +16,8 @@ const AUDIT_ACTION_KEYS = [
   'savePayrollAdjustments', 'createNoLineEmployee', 'createLoginLink',
   'saveManualPayslip', 'deleteManualPayslip', 'publishPayroll', 'unpublishPayroll',
   'deleteSalaryConfig', 'deleteDraftPayslip', 'resendPayrollNotice',
-  'adminAddPunch', 'adminUpdatePunch', 'adminDeletePunch', 'adminSetLeaveBalance', 'adminCancelLeave', 'adminUpdateOvertime', 'adminCancelOvertime', 'adminAddSheetRow', 'adminUpdateSheetRow', 'adminDeleteSheetRow'
+  'adminAddPunch', 'adminUpdatePunch', 'adminDeletePunch', 'adminSetLeaveBalance', 'adminCancelLeave', 'adminUpdateOvertime', 'adminCancelOvertime', 'adminAddSheetRow', 'adminUpdateSheetRow', 'adminDeleteSheetRow',
+  'setFixedWorkdays'
 ];
 
 let auditLogInitialized = false;

@@ -1936,5 +1936,14 @@
   "RPT_IN_TIME_2": "Masuk (ke-2)",
   "RPT_OUT_TIME_2": "Pulang (ke-2)",
   "RPT_ALL_PUNCHES": "Semua absen",
-  "RPT_PUNCH_NOT_COUNTED": " (belum disetujui, tidak dihitung)"
+  "RPT_PUNCH_NOT_COUNTED": " (belum disetujui, tidak dihitung)",
+  "WORKDAYS_BTN": "Hari kerja tetap",
+  "WORKDAYS_TITLE": "Hari kerja tetap {name}",
+  "WORKDAYS_DESC": "Centang hari-hari karyawan ini selalu bekerja setiap minggu. Pada hari yang dicentang (kecuali hari libur nasional) tanpa absen sama sekali, akan dihitung sebagai anomali \"tidak absen masuk\". Hari yang tidak dicentang tidak diperiksa. Jika ada jadwal shift bulan itu, jadwal shift yang dipakai.",
+  "WORKDAYS_PRESET_WEEKDAYS": "Sen–Jum",
+  "WORKDAYS_CLEAR": "Hapus semua",
+  "WORKDAYS_LABEL": "Hari kerja tetap: {days}",
+  "WORKDAYS_SAVED": "Hari kerja tetap {name} disimpan",
+  "WORKDAYS_NONE": "Belum diatur",
+  "AUDIT_ACTION_SET_FIXED_WORKDAYS": "Atur hari kerja tetap"
 }

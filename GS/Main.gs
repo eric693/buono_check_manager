@@ -63,7 +63,10 @@ const ROUTE_ACCESS = {
   adminDeleteSheetRow: 'admin',
   // 即時出勤數據（AttendanceDashboard.gs）
   adminDailyAttendance: 'admin',
-  adminPendingCounts: 'admin'
+  adminPendingCounts: 'admin',
+  // 固定上班日（SystemSettings.gs）：整天沒打卡要不要算異常
+  getFixedWorkdays: 'admin',
+  setFixedWorkdays: 'admin'
 };
 
 /**
@@ -87,7 +90,8 @@ const DEPLOY_CHECKS = [
                             String(punchAdjusted).indexOf('ERR_ADJUST_PUNCH_LIMIT') !== -1 &&
                             typeof updateReviewStatusLocked_ === 'function' &&
                             String(updateReviewStatusLocked_).indexOf('ERR_REVIEW_STALE') !== -1 &&
-                            String(getAttendanceDetails).indexOf('computeDayWorkFromPunches_') !== -1],
+                            String(getAttendanceDetails).indexOf('computeDayWorkFromPunches_') !== -1 &&
+                            String(getAttendanceDetails).indexOf('getExpectedWorkdays_') !== -1],
   ['EmployeeSheetRepair.gs', () => typeof readOriginalLockedNames_ === 'function'],
   ['Expense.gs', () => typeof handleReviewExpense === 'function'],
   ['Handlers.gs', () => typeof handleGetLoginUrl === 'function' && handleGetLoginUrl.length >= 1 &&
@@ -96,7 +100,8 @@ const DEPLOY_CHECKS = [
                          String(handleLinePunchWithToken).indexOf('data.done') !== -1 &&
                          String(handleCalculateMonthlySalary).indexOf('readManualPayslip_') !== -1 &&
                          typeof handleUpdateLocation === 'function' && String(handleAddLocation).indexOf('radius') !== -1 &&
-                         String(handleSetEmployeeSalaryTW).indexOf("existing.data['到職日期']") !== -1],
+                         String(handleSetEmployeeSalaryTW).indexOf("existing.data['到職日期']") !== -1 &&
+                         String(handleGetAbnormalRecords).indexOf('checkAttendanceAbnormal(records, userId, month)') !== -1],
   ['LeaveManagement.gs', () => typeof submitLeaveRequest === 'function'],
   ['LineApi.gs', () => typeof getLineUserInfo_ === 'function'],
   ['LineBotPunch.gs', () => typeof executePunch === 'function' && String(determinePunchType).indexOf('nextPunchType_') !== -1 &&
@@ -137,14 +142,16 @@ const DEPLOY_CHECKS = [
                             typeof handleDeleteSalaryConfig === 'function'],
   ['ShiftManagement.gs', () => typeof shiftRowBreakMinutes_ === 'function'],
   ['ShiftTemplates.gs', () => typeof computeNetWorkMinutes_ === 'function' && typeof handleSaveShiftTemplates === 'function'],
-  ['SystemSettings.gs', () => typeof validatePayrollRules_ === 'function' && DEFAULT_PAYROLL_RULES.dailyFullDayHours > 0],
-  ['Utils.gs', () => typeof getParam === 'function' && typeof getSheetValues_ === 'function'],
+  ['SystemSettings.gs', () => typeof validatePayrollRules_ === 'function' && DEFAULT_PAYROLL_RULES.dailyFullDayHours > 0 &&
+                             typeof readFixedWorkdays_ === 'function' && typeof handleSetFixedWorkdays === 'function'],
+  ['Utils.gs', () => typeof getParam === 'function' && typeof getSheetValues_ === 'function' &&
+                     typeof getExpectedWorkdays_ === 'function'],
   ['WorklogHandlers.gs', () => typeof handleSubmitWorklog === 'function'],
   ['WorklogOperations.gs', () => typeof getWorklogSheet === 'function' && String(getAllWorklogReport).indexOf('getEmployeeNameMap_') !== -1]
 ];
 
 // 每次後端有更新就改這個日期，健康檢查會回報，從外面就知道正式區部署到哪一版
-const BACKEND_VERSION = '2026-12-09';
+const BACKEND_VERSION = '2026-12-09b';
 
 function handleHealthCheck() {
   const problems = [];
@@ -622,6 +629,10 @@ function doGet(e) {
         return respond1(handleGetSalaryItems(e.parameter));
       case "saveSalaryItems":
         return respond1(handleSaveSalaryItems(e.parameter));
+      case "getFixedWorkdays":
+        return respond1(handleGetFixedWorkdays(e.parameter));
+      case "setFixedWorkdays":
+        return respond1(handleSetFixedWorkdays(e.parameter));
 
       // ==================== 薪資批次工具 ====================
       case "batchCalculateSalary":

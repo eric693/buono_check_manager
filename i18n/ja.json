@@ -1936,5 +1936,14 @@
   "RPT_IN_TIME_2": "出勤（2回目）",
   "RPT_OUT_TIME_2": "退勤（2回目）",
   "RPT_ALL_PUNCHES": "すべての打刻",
-  "RPT_PUNCH_NOT_COUNTED": "（未承認・計算外）"
+  "RPT_PUNCH_NOT_COUNTED": "（未承認・計算外）",
+  "WORKDAYS_BTN": "固定出勤日",
+  "WORKDAYS_TITLE": "{name} の固定出勤日",
+  "WORKDAYS_DESC": "この従業員が毎週出勤する曜日にチェックしてください。チェックした日（祝日を除く）に打刻が一度もない場合、「出勤打刻漏れ」として異常になります。チェックしない日は確認しません。その月にシフトがある場合はシフトが優先されます。",
+  "WORKDAYS_PRESET_WEEKDAYS": "月〜金",
+  "WORKDAYS_CLEAR": "すべて解除",
+  "WORKDAYS_LABEL": "固定出勤日：{days}",
+  "WORKDAYS_SAVED": "{name} の固定出勤日を保存しました",
+  "WORKDAYS_NONE": "未設定",
+  "AUDIT_ACTION_SET_FIXED_WORKDAYS": "固定出勤日の設定"
 }
