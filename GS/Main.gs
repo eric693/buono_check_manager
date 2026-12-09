@@ -107,9 +107,11 @@ const DEPLOY_CHECKS = [
                            typeof handleAdminMonthlyHours === 'function'],
   ['PayrollPublish.gs', () => typeof handlePublishPayroll === 'function' && typeof readPublishedPayslip_ === 'function' &&
                                  typeof handleDeleteDraftPayslip === 'function' &&
-                                 typeof handleResendPayrollNotice === 'function'],
+                                 typeof handleResendPayrollNotice === 'function' &&
+                                 String(readMonthlySalaryRowsForMonth_).indexOf('if (!rows[id])') !== -1],
   ['ManualPayslip.gs', () => typeof handleSaveManualPayslip === 'function' && typeof readManualPayslip_ === 'function' &&
-                              typeof sheetNumber_ === 'function'],
+                              typeof sheetNumber_ === 'function' &&
+                              String(handleSaveManualPayslip).indexOf('PAYSLIP_WRITE_REJECTED') !== -1],
   ['LoginLinks.gs', () => typeof handleRedeemLoginLink === 'function' && typeof createSessionForUser_ === 'function'],
   ['Offboarding.gs', () => typeof handleOffboardEmployee === 'function' &&
                             String(handleAcknowledgePayslip).indexOf('isPayrollPublished_') !== -1],
@@ -123,6 +125,8 @@ const DEPLOY_CHECKS = [
   ['QrPunch.gs', () => typeof qrPunch === 'function' && String(qrPunch).indexOf('checkPunchSequence_') !== -1],
   ['SalaryManagement.gs', () => typeof calculateMonthlySalary === 'function' && calculateMonthlySalary.length >= 3 &&
                                  String(saveMonthlySalary).indexOf('PAYSLIP_IS_MANUAL') !== -1 &&
+                                 String(saveMonthlySalary).indexOf('PAYSLIP_WRITE_REJECTED') !== -1 &&
+                                 typeof clearMonthlySalaryStatusValidation_ === 'function' &&
                                  typeof ensureMonthlySalaryNumberFormats_ === 'function' &&
                                  String(getMySalary).indexOf('readPublishedPayslip_') !== -1 &&
                                  String(setEmployeeSalaryTW).indexOf('deleteRow') !== -1 &&
@@ -140,7 +144,7 @@ const DEPLOY_CHECKS = [
 ];
 
 // 每次後端有更新就改這個日期，健康檢查會回報，從外面就知道正式區部署到哪一版
-const BACKEND_VERSION = '2026-11-04b';
+const BACKEND_VERSION = '2026-12-09';
 
 function handleHealthCheck() {
   const problems = [];

@@ -70,7 +70,9 @@ function readMonthlySalaryRowsForMonth_(yearMonth) {
   const rows = {};
   for (let i = 1; i < data.length; i++) {
     if (payrollYearMonthText_(data[i][ymIndex]) !== yearMonth) continue;
-    rows[String(data[i][idIndex]).trim()] = { headers: headers, row: data[i] };
+    // 同一人同一月有重複列時取第一列：saveMonthlySalary、手動薪資單改的都是第一列
+    const id = String(data[i][idIndex]).trim();
+    if (!rows[id]) rows[id] = { headers: headers, row: data[i] };
   }
   return rows;
 }

@@ -435,8 +435,34 @@ function getMonthlySalarySheetEnhanced() {
   ].concat(MONTHLY_PAYROLL_RULE_COLUMNS));
   
   ensureMonthlySalaryNumberFormats_(sheet);
-  
+  clearMonthlySalaryStatusValidation_(sheet);
+
   return sheet;
+}
+
+/**
+ * 「狀態」欄不能有資料驗證。
+ *
+ * 正式區有人在 AM 欄設了下拉清單（只准「已計算、已發放、已作廢」、拒絕其他值），
+ * 「手動輸入」不在清單裡：把自動計算的薪資單改成手動薪資單時，試算表只寫進 AM 欄之前的格子，
+ * 狀態、餐費、預支、備註、計薪調整全部留在舊值，看起來就是「手動輸入被自動計算蓋回去」。
+ * 狀態只由程式寫，不需要驗證；發現有就整欄清掉。
+ */
+function clearMonthlySalaryStatusValidation_(sheet) {
+  try {
+    const lastColumn = sheet.getLastColumn();
+    if (lastColumn < 1 || sheet.getMaxRows() < 2) return;
+    const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(h => String(h).trim());
+    const col = headers.indexOf('狀態') + 1;
+    if (col < 1) return;
+    const range = sheet.getRange(2, col, sheet.getMaxRows() - 1, 1);
+    const hasRule = range.getDataValidations().some(r => r[0]);
+    if (!hasRule) return;
+    range.clearDataValidations();
+    Logger.log(' 已移除「月薪資記錄」狀態欄的資料驗證');
+  } catch (error) {
+    Logger.log(' 移除狀態欄資料驗證失敗: ' + error.message);
+  }
 }
 
 // 「月薪資記錄」裡放金額、時數的欄位
@@ -1042,35 +1068,68 @@ function saveMonthlySalary(salaryData) {
     
     Logger.log(` 準備寫入的 row 長度: ${row.length}`);
     
-    // 檢查是否已存在
-    const data = sheet.getDataRange().getValues();
-    const headers = data.length > 0 ? data[0] : MONTHLY_SALARY_HEADERS;
-    let found = false;
+    // 找列、寫入、清重複要一次做完：以前沒有鎖，同一張薪資單幾乎同時存兩次（例如連按兩下），
+    // 兩邊都以為還沒有這張而各 appendRow 一次，同一人同一月就有兩列。
+    // 之後存檔改的是第一列，發放清單讀到的卻是另一列，看起來就像「存了又被蓋回去」。
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    let headers;
     let beforeRow = null;
-    
-    for (let i = 1; i < data.length; i++) {
-      if (data[i][0] === salaryId) {
-        // 手動薪資單（ManualPayslip.gs）只能由手動薪資單本身改，任何自動重算都不能蓋掉
-        if (typeof isManualPayslipRow_ === 'function' && isManualPayslipRow_(headers.map(h => String(h).trim()), data[i]) &&
-            !salaryData.manualPayslip) {
-          Logger.log(` ${salaryId} 是手動薪資單，不覆蓋`);
-          return { success: false, code: 'PAYSLIP_IS_MANUAL', salaryId: salaryId,
-                   message: '這個月是手動輸入的薪資單，不會被自動計算覆蓋' };
+    try {
+      const data = sheet.getDataRange().getValues();
+      headers = data.length > 0 ? data[0] : MONTHLY_SALARY_HEADERS;
+      let rowNumber = -1;
+      const duplicateRows = [];
+
+      for (let i = 1; i < data.length; i++) {
+        if (String(data[i][0]).trim() !== salaryId) continue;
+        if (rowNumber === -1) {
+          rowNumber = i + 1;
+          beforeRow = data[i].slice();
+        } else {
+          duplicateRows.push(i + 1);
         }
-        // 覆寫之前先留一份，稽核記錄才知道原本是多少
-        beforeRow = data[i].slice();
-        sheet.getRange(i + 1, 1, 1, row.length).setValues([row]);
-        found = true;
-        Logger.log(` 更新薪資單: ${salaryId}`);
-        break;
       }
+
+      // 手動薪資單（ManualPayslip.gs）只能由手動薪資單本身改，任何自動重算都不能蓋掉
+      if (beforeRow && typeof isManualPayslipRow_ === 'function' &&
+          isManualPayslipRow_(headers.map(h => String(h).trim()), beforeRow) && !salaryData.manualPayslip) {
+        Logger.log(` ${salaryId} 是手動薪資單，不覆蓋`);
+        return { success: false, code: 'PAYSLIP_IS_MANUAL', salaryId: salaryId,
+                 message: '這個月是手動輸入的薪資單，不會被自動計算覆蓋' };
+      }
+
+      if (rowNumber !== -1) {
+        sheet.getRange(rowNumber, 1, 1, row.length).setValues([row]);
+        Logger.log(` 更新薪資單: ${salaryId}`);
+        // 同一張薪資單多出來的列刪掉，只留剛寫入的這一列；從下往上刪，列號才不會跑掉
+        for (let k = duplicateRows.length - 1; k >= 0; k--) {
+          sheet.deleteRow(duplicateRows[k]);
+          Logger.log(` 刪除重複的薪資單列: ${salaryId}（第 ${duplicateRows[k]} 列）`);
+        }
+      } else {
+        sheet.appendRow(row);
+        rowNumber = sheet.getLastRow();
+        Logger.log(` 新增薪資單: ${salaryId}`);
+      }
+
+      // 寫入是延後送出的：試算表拒絕（例如「狀態」欄被設了資料驗證）時，錯誤要在這裡浮出來，
+      // 而且可能只寫進一半。讀回來核對，沒寫進去就明白回報失敗，不能讓畫面顯示「已儲存」。
+      SpreadsheetApp.flush();
+      const written = sheet.getRange(rowNumber, 1, 1, row.length).getValues()[0];
+      const statusIndex = MONTHLY_SALARY_HEADERS.indexOf('狀態');
+      const netIndex = MONTHLY_SALARY_HEADERS.indexOf('實發金額');
+      if (String(written[0]).trim() !== salaryId ||
+          String(written[statusIndex]).trim() !== String(row[statusIndex]).trim() ||
+          Math.abs((Number(written[netIndex]) || 0) - (Number(row[netIndex]) || 0)) > 0.5) {
+        Logger.log(` ${salaryId} 寫入後核對不符：狀態「${written[statusIndex]}」、實發 ${written[netIndex]}`);
+        return { success: false, code: 'PAYSLIP_WRITE_REJECTED', salaryId: salaryId,
+                 message: '薪資單沒有完整寫入試算表（請檢查「月薪資記錄」是否設了資料驗證或保護範圍）' };
+      }
+    } finally {
+      lock.releaseLock();
     }
-    
-    if (!found) {
-      sheet.appendRow(row);
-      Logger.log(` 新增薪資單: ${salaryId}`);
-    }
-    
+
     // 薪資單是會被勞檢的資料，每次寫入都要留下「誰、什麼時候、把哪一欄從多少改成多少」
     if (typeof logSalaryChange_ === 'function') {
       logSalaryChange_({

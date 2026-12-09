@@ -259,9 +259,14 @@ function handleSaveManualPayslip(params) {
   });
 
   const saved = saveMonthlySalary(salaryData);
-  if (!saved.success) return { ok: false, msg: saved.message };
+  if (!saved.success) return { ok: false, code: saved.code, msg: saved.message };
 
-  return { ok: true, salaryId: saved.salaryId, data: readManualPayslip_(target.employeeId, target.yearMonth) };
+  // 讀回來確認真的是手動薪資單了，才回報成功
+  const stored = readManualPayslip_(target.employeeId, target.yearMonth);
+  if (!stored) {
+    return { ok: false, code: 'PAYSLIP_WRITE_REJECTED', msg: '手動薪資單沒有存進試算表，請重新整理後再試一次' };
+  }
+  return { ok: true, salaryId: saved.salaryId, data: stored };
 }
 
 /**
